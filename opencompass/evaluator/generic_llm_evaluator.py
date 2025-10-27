@@ -212,10 +212,10 @@ class GenericLLMEvaluator(BaseEvaluator):
             query_per_second=16,
             batch_size=1024,
             temperature=0.001,
-            tokenizer_path='gpt-4o-2024-05-13',
+            # tokenizer_path='gpt-4o-2024-05-13',
             verbose=True,
-            max_out_len=16384,
-            max_seq_len=49152,
+            # max_out_len=16384,
+            # max_seq_len=49152,
         )
 
         return DEFAULT_JUDGE_CFG

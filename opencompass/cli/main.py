@@ -174,6 +174,44 @@ def parse_args():
     # set custom dataset args
     custom_dataset_parser = parser.add_argument_group('custom_dataset_args')
     parse_custom_dataset_args(custom_dataset_parser)
+    # set wandb args
+    parser.add_argument('--wandb',
+                        help='Enable logging summary table to Weights & Biases',
+                        action='store_true',
+                        default=False)
+    parser.add_argument('--wandb-project',
+                        help='W&B project name',
+                        type=str)
+    parser.add_argument('--wandb-entity',
+                        help='W&B entity (team/user) name',
+                        type=str)
+    parser.add_argument('--wandb-run-name',
+                        help='W&B run name',
+                        type=str)
+    parser.add_argument('--wandb-group',
+                        help='W&B group',
+                        type=str)
+    parser.add_argument('--wandb-tags',
+                        help='W&B tags',
+                        nargs='+',
+                        default=[])
+    parser.add_argument('--wandb-notes',
+                        help='W&B notes',
+                        type=str,
+                        default=None)
+    parser.add_argument('--wandb-mode',
+                        help='W&B mode',
+                        choices=['online', 'offline'],
+                        default='online',
+                        type=str)
+    parser.add_argument('--wandb-dir',
+                        help='W&B working directory',
+                        type=str,
+                        default=None)
+    parser.add_argument('--wandb-id',
+                        help='W&B run id for resuming',
+                        type=str,
+                        default=None)
     args = parser.parse_args()
     if args.slurm:
         assert args.partition is not None, (
@@ -399,12 +437,43 @@ def main():
         else:
             runner(tasks)
 
+    # visualize
     # save to station
     if args.station_path is not None or cfg.get('station_path') is not None:
         save_to_station(cfg, args)
 
-    # visualize
     if args.mode in ['all', 'eval', 'viz']:
+        # Init W&B run if requested (do once before summarizer so it can log tables)
+        wandb_run = None
+        if args.wandb:
+            try:
+                import os
+                import wandb
+                if args.wandb_mode == 'offline':
+                    os.environ['WANDB_MODE'] = 'offline'
+                run_name = args.wandb_run_name or f"{datetime.now().strftime('%Y%m%d_%H%M%S')}-{os.getpid()}"
+                wandb_run = wandb.init(
+                    project=args.wandb_project,
+                    entity=args.wandb_entity,
+                    name=run_name,
+                    group=args.wandb_group,
+                    tags=args.wandb_tags,
+                    dir=args.wandb_dir,
+                    notes=args.wandb_notes,
+                    id=args.wandb_id,
+                    resume='allow' if args.wandb_id else None,
+                    config={
+                        'work_dir': cfg['work_dir'],
+                        'accelerator': args.accelerator,
+                        'mode': args.mode,
+                        'models': [m.get('abbr', None) for m in cfg['models']],
+                        'datasets': [d.get('abbr', None) for d in cfg['datasets']],
+                    },
+                )
+                cfg['wandb_run'] = wandb_run
+            except Exception as e:
+                logger = get_logger()
+                logger.warning(f'Failed to init wandb: {e}')
         summarizer_cfg = cfg.get('summarizer', {})
 
         # For subjective summarizer
@@ -437,6 +506,13 @@ def main():
             summarizer_cfg['config'] = cfg
             summarizer = build_from_cfg(summarizer_cfg)
             summarizer.summarize(time_str=cfg_time_str)
+
+        # Finish W&B run after summarization
+        if cfg.get('wandb_run') is not None:
+            try:
+                cfg['wandb_run'].finish()
+            except Exception:
+                pass
 
 
 

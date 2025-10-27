@@ -373,6 +373,16 @@ class DefaultSummarizer:
         print(f'\n\nThe markdown format results is as below:\n\n{md_table}')
         self.logger.info(f'write markdown summary to {osp.abspath(output_md_path)}')
 
+        # Optionally log to Weights & Biases as a Table
+        try:
+            wandb_run = self.cfg.get('wandb_run', None)
+            if wandb_run is not None:
+                import wandb
+                wb_table = wandb.Table(columns=table[0], data=table[1:])
+                wandb_run.log({'summary_table': wb_table})
+        except Exception as e:
+            self.logger.warning(f'Failed to log summary table to wandb: {e}')
+
     def summarize(
         self,
         output_path: str = None,

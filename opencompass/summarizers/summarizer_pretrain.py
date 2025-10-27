@@ -336,3 +336,13 @@ class PretrainSummarizer:
             table.append(row)
         with open(output_csv_path, 'a', encoding='utf-8') as f:
             f.write('\n'.join([','.join(row) for row in table]) + '\n')
+
+        # Optionally log to Weights & Biases as a Table
+        try:
+            wandb_run = self.cfg.get('wandb_run', None)
+            if wandb_run is not None:
+                import wandb
+                wb_table = wandb.Table(columns=table[0], data=table[1:])
+                wandb_run.log({'summary_table': wb_table})
+        except Exception as e:
+            self.logger.warning(f'Failed to log summary table to wandb: {e}')
