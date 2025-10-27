@@ -284,3 +284,44 @@ def extract_non_reasoning_content(
                                  re.DOTALL)
     non_reasoning_content = reasoning_regex.sub('', text).strip()
     return non_reasoning_content
+
+@TEXT_POSTPROCESSORS.register_module('extract-non-reasoning-content-and-first-capital')
+def extract_non_reasoning_content_and_first_capital(
+    text: str,
+    think_start_token: str = '<think>',
+    think_end_token: str = '</think>',
+) -> str:
+    """
+    Extract non-reasoning content and convert it to first capital.
+
+    Args:
+        text (str): Input text containing reasoning tags.
+        think_start_token (str, optional): Start token for reasoning section. Defaults to '<think>'.
+        think_end_token (str, optional): End token for reasoning section. Defaults to '</think>'.
+
+    Returns:
+        str: Processed text after removing reasoning sections and converting to first capital.
+    
+    """
+    non_reasoning_content = extract_non_reasoning_content(text, think_start_token, think_end_token)
+    first_capital_content = first_capital_postprocess(non_reasoning_content)
+    return first_capital_content
+
+@TEXT_POSTPROCESSORS.register_module('extract-boxed-option')
+def extract_boxed_option(
+    text: str,
+    options: str = 'ABCD',
+) -> str:
+    """
+    Extract boxed option.
+
+    Args:
+        text (str): Input text containing option.
+        options (str, optional): Options to extract. Defaults to 'ABCD'.
+    Returns:
+        str: Processed text after extracting boxed option.
+    """
+    boxed_option = re.search(rf'\\boxed{{([{options}])}}$', text)
+    if boxed_option:
+        return boxed_option.group(1)
+    return ''
